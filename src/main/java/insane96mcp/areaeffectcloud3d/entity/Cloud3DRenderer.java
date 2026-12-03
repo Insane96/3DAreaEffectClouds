@@ -2,17 +2,15 @@ package insane96mcp.areaeffectcloud3d.entity;
 
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.texture.TextureAtlas;
-import net.minecraft.resources.ResourceLocation;
-import org.jetbrains.annotations.NotNull;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 
-public class Cloud3DRenderer extends EntityRenderer<Cloud3DEntity> {
+public class Cloud3DRenderer extends EntityRenderer<Cloud3DEntity, EntityRenderState> {
 	public Cloud3DRenderer(EntityRendererProvider.Context context) {
 		super(context);
 	}
 
 	@Override
-	public @NotNull ResourceLocation getTextureLocation(@NotNull Cloud3DEntity entity) {
-		return TextureAtlas.LOCATION_BLOCKS;
+	public EntityRenderState createRenderState() {
+		return new EntityRenderState();
 	}
 }

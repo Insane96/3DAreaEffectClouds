@@ -1,20 +1,27 @@
 package insane96mcp.areaeffectcloud3d.entity;
 
 import com.google.common.collect.Lists;
+import com.mojang.logging.LogUtils;
 import insane96mcp.areaeffectcloud3d.AreaEffectCloud3D;
 import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
+import org.slf4j.Logger;
 
 import java.util.List;
 
 public class Cloud3DEntity extends AreaEffectCloud {
+	private static final Logger LOGGER = LogUtils.getLogger();
+
 	public Cloud3DEntity(EntityType<? extends Cloud3DEntity> cloud, Level world) {
 		super(cloud, world);
 	}
@@ -27,9 +34,11 @@ public class Cloud3DEntity extends AreaEffectCloud {
 	public Cloud3DEntity(AreaEffectCloud areaEffectCloudEntity) {
 		this(AreaEffectCloud3D.CLOUD.get(), areaEffectCloudEntity.level());
 		this.setPos(areaEffectCloudEntity.getX(), areaEffectCloudEntity.getY(), areaEffectCloudEntity.getZ());
-		CompoundTag nbt = new CompoundTag();
-		areaEffectCloudEntity.saveAsPassenger(nbt);
-		this.readAdditionalSaveData(nbt);
+		try (ProblemReporter.ScopedCollector reporter = new ProblemReporter.ScopedCollector(areaEffectCloudEntity.problemPath(), LOGGER)) {
+			TagValueOutput output = TagValueOutput.createWithContext(reporter, areaEffectCloudEntity.registryAccess());
+			areaEffectCloudEntity.saveWithoutId(output);
+			this.readAdditionalSaveData(TagValueInput.create(reporter, areaEffectCloudEntity.registryAccess(), output.buildResult()));
+		}
 	}
 
 	@Override
@@ -43,7 +52,7 @@ public class Cloud3DEntity extends AreaEffectCloud {
 	public void tick() {
 		boolean isWaiting = this.isWaiting();
 		float radius = this.getRadius();
-		if (this.level().isClientSide) {
+		if (!(this.level() instanceof ServerLevel serverLevel)) {
 			ParticleOptions particleOptions = this.getParticle();
 			if (isWaiting) {
 				if (this.random.nextBoolean()) {
@@ -83,7 +92,7 @@ public class Cloud3DEntity extends AreaEffectCloud {
 			}
 		}
 		else {
-			if (this.tickCount >= this.waitTime + this.duration) {
+			if (this.duration != INFINITE_DURATION && this.tickCount - this.waitTime >= this.duration) {
 				this.discard();
 				return;
 			}
@@ -114,18 +123,12 @@ public class Cloud3DEntity extends AreaEffectCloud {
 					this.victims.clear();
 				} else {
 					List<MobEffectInstance> list = Lists.newArrayList();
-					if (this.potionContents.potion().isPresent()) {
-						for (MobEffectInstance effectinstance1 : this.potionContents.potion().get().value().getEffects()) {
-							list.add(new MobEffectInstance(effectinstance1.getEffect(), effectinstance1.mapDuration(duration -> duration / 4), effectinstance1.getAmplifier(), effectinstance1.isAmbient(), effectinstance1.isVisible()));
-						}
-					}
-
-					list.addAll(this.potionContents.customEffects());
+					this.potionContents.forEachEffect(list::add, this.potionDurationScale);
 
 					List<LivingEntity> list1 = this.level().getEntitiesOfClass(LivingEntity.class, this.getBoundingBox());
 					if (!list1.isEmpty()) {
 						for(LivingEntity livingentity : list1) {
-							if (!this.victims.containsKey(livingentity) && livingentity.isAffectedByPotions()) {
+							if (!this.victims.containsKey(livingentity) && livingentity.isAffectedByPotions() && list.stream().anyMatch(livingentity::canBeAffected)) {
 								double x = livingentity.getX() - this.getX();
 								double y = livingentity.getY() + (livingentity.getDimensions(livingentity.getPose()).height() / 2) - (this.getY());
 								double z = livingentity.getZ() - this.getZ();
@@ -134,7 +137,7 @@ public class Cloud3DEntity extends AreaEffectCloud {
 									this.victims.put(livingentity, this.tickCount + this.reapplicationDelay);
 									for (MobEffectInstance effectinstance : list) {
 										if (effectinstance.getEffect().value().isInstantenous()) {
-											effectinstance.getEffect().value().applyInstantenousEffect(this, this.getOwner(), livingentity, effectinstance.getAmplifier(), 0.5D);
+											effectinstance.getEffect().value().applyInstantenousEffect(serverLevel, this, this.getOwner(), livingentity, effectinstance.getAmplifier(), 0.5D);
 										}
 										else {
 											livingentity.addEffect(new MobEffectInstance(effectinstance), this);
@@ -148,7 +151,7 @@ public class Cloud3DEntity extends AreaEffectCloud {
 										}
 										this.setRadius(radius);
 									}
-									if (this.durationOnUse != 0) {
+									if (this.durationOnUse != 0 && this.duration != INFINITE_DURATION) {
 										this.duration += this.durationOnUse;
 										if (this.duration <= 0) {
 											this.discard();
