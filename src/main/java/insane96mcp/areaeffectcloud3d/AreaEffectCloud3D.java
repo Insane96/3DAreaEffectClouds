@@ -4,7 +4,9 @@ import com.mojang.logging.LogUtils;
 import insane96mcp.areaeffectcloud3d.entity.Cloud3DEntity;
 import insane96mcp.insanelib.setup.ILModConfig;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.neoforged.bus.api.IEventBus;
@@ -25,7 +27,7 @@ public class AreaEffectCloud3D
 
     public static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(BuiltInRegistries.ENTITY_TYPE, MOD_ID);
 
-    public static final DeferredHolder<EntityType<?>, EntityType<Cloud3DEntity>> CLOUD = ENTITIES.register("cloud", () -> EntityType.Builder.<Cloud3DEntity>of(Cloud3DEntity::new, MobCategory.MISC).fireImmune().sized(6.0F, 0.5F).clientTrackingRange(10).updateInterval(Integer.MAX_VALUE).build("cloud"));
+    public static final DeferredHolder<EntityType<?>, EntityType<Cloud3DEntity>> CLOUD = ENTITIES.register("cloud", id -> EntityType.Builder.<Cloud3DEntity>of(Cloud3DEntity::new, MobCategory.MISC).fireImmune().sized(6.0F, 0.5F).clientTrackingRange(10).updateInterval(Integer.MAX_VALUE).build(ResourceKey.create(Registries.ENTITY_TYPE, id)));
 
     public AreaEffectCloud3D(IEventBus modEventBus, ModContainer modContainer)
     {
@@ -37,7 +39,7 @@ public class AreaEffectCloud3D
         ENTITIES.register(modEventBus);
     }
 
-    public static ResourceLocation location(String path) {
-        return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
+    public static Identifier location(String path) {
+        return Identifier.fromNamespaceAndPath(MOD_ID, path);
     }
 }

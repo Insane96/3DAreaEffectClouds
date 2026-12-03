@@ -5,12 +5,10 @@ import insane96mcp.insanelib.core.feature.Feature;
 import insane96mcp.insanelib.core.feature.LoadFeature;
 import insane96mcp.insanelib.core.feature.config.Config;
 import net.minecraft.server.TickTask;
-import net.minecraft.util.thread.BlockableEventLoop;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.AreaEffectCloud;
 import net.minecraft.world.entity.EntityType;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.LogicalSide;
-import net.neoforged.neoforge.common.util.LogicalSidedProvider;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 
 @LoadFeature(
@@ -27,6 +25,7 @@ public class AEC3DFeature extends Feature {
     public void onSpawn(EntityJoinLevelEvent event) {
         if (!this.isEnabled()
                 || !replaceVanillaAreaEffectClouds
+                || !(event.getLevel() instanceof ServerLevel level)
                 || !event.getEntity().getType().equals(EntityType.AREA_EFFECT_CLOUD))
             return;
 
@@ -36,7 +35,6 @@ public class AEC3DFeature extends Feature {
         event.setCanceled(true);
         Cloud3DEntity areaEffectCloud3D = new Cloud3DEntity(areaEffectCloud);
 
-        BlockableEventLoop<? super TickTask> executor = LogicalSidedProvider.WORKQUEUE.get(event.getLevel().isClientSide ? LogicalSide.CLIENT : LogicalSide.SERVER);
-        executor.tell(new TickTask(0, () -> areaEffectCloud3D.level().addFreshEntity(areaEffectCloud3D)));
+        level.getServer().schedule(new TickTask(0, () -> level.addFreshEntity(areaEffectCloud3D)));
     }
 }
